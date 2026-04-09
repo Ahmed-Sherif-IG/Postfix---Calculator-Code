@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Postfix++ Calculator</title>
+  <style>
+    body { font-family: sans-serif; padding: 20px; }
+    input, button { font-size: 16px; padding: 10px; margin-top: 10px; }
+    .output pre { background: #f9f9f9; padding: 10px; border: 1px solid #ccc; }
+  </style>
+</head>
+<body>
+
+  <h2>Postfix++ Calculator</h2>
+  <input id="input" type="text" size="50">
+  <button id="evaluateBtn">Evaluate</button>
+
+  <div class="output">
+    <h3>Result:</h3>
+    <pre id="result">---</pre>
+
+    <h3>Stack:</h3>
+    <pre id="stack">[]</pre>
+
+    <h3>Variables (A-Z):</h3>
+    <pre id="vars">{}</pre>
+  </div>
+
+  <script>
+    const stack = [];
+    const variables = {};
+
+    // Initialize variables A–Z with 0
+    for (let i = 65; i <= 90; i++) {
+      variables[String.fromCharCode(i)] = 0;
+    }
+
+    document.getElementById("evaluateBtn").addEventListener("click", () => {
+      const input = document.getElementById("input").value.trim();
+      const tokens = input.split(/\s+/);
+      stack.length = 0; // clear stack
+      let result = "---";
+
+      for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+
+        if (!isNaN(token)) {
+          stack.push(Number(token));
+        }
+
+        else if (/^[A-Z]$/.test(token)) {
+          stack.push(token); // always push variable name, handle meaning in context
+        }
+
+        else if (token === "=") {
+          if (stack.length < 2) return showError("Invalid assignment");
+          const value = stack.pop();
+          const name = stack.pop();
+
+          if (typeof name === "string" && /^[A-Z]$/.test(name) && typeof value === "number") {
+            variables[name] = value;
+            result = `Assigned ${name} = ${value}`;
+          } else if (typeof value === "string" && /^[A-Z]$/.test(value) && typeof name === "number") {
+            variables[value] = name;
+            result = `Assigned ${value} = ${name}`;
+          } else {
+            return showError("Left side of '=' must be variable name");
+          }
+        }
+
+        else if (["+", "-", "*", "/"].includes(token)) {
+          if (stack.length < 2) return showError("Not enough operands");
+          let b = stack.pop();
+          let a = stack.pop();
+
+          // if variable name is found instead of value, fetch its value
+          if (typeof a === "string" && /^[A-Z]$/.test(a)) a = variables[a];
+          if (typeof b === "string" && /^[A-Z]$/.test(b)) b = variables[b];
+
+          let res = 0;
+          if (token === "+") res = a + b;
+          if (token === "-") res = a - b;
+          if (token === "*") res = a * b;
+          if (token === "/") res = a / b;
+          stack.push(res);
+          result = res;
+        }
+
+        else {
+          return showError("Unknown token: " + token);
+        }
+      }
+
+      if (stack.length > 0 && typeof stack[stack.length - 1] === "number") {
+        result = stack[stack.length - 1];
+      }
+
+      document.getElementById("result").textContent = result;
+      document.getElementById("stack").textContent = JSON.stringify(stack);
+      document.getElementById("vars").textContent = JSON.stringify(variables, null, 2);
+    });
+
+    function showError(msg) {
+      document.getElementById("result").textContent = "Error: " + msg;
+      document.getElementById("stack").textContent = "[]";
+    }
+  </script>
+
+</body>
+</html>
